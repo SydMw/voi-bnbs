@@ -10,6 +10,10 @@ const SITE = {
   // "host": it goes to that host's own WhatsApp (add a whatsapp number to each host).
   requestsGoTo: "office",
   showPrices: true,           // false shows "Ask for price"
+  // The sheet itself. While it is shared as "Anyone with the link, Viewer", changes show within seconds.
+  // If it cannot be read, the site uses the two published links below, which run about 5 minutes late.
+  sheet: { id: "1HywQWaaWzQEHEKSydI5DWLGifvGzyUgRFc29PBMPm9c", homes: "448911216", dates: "1406582502" },
+  checkEvery: 60,             // seconds between checks while someone has a page open
   // The Google Sheet: File, Share, Publish to web, pick ONE tab, pick CSV, copy the link.
   // While homesSheet is empty the site uses the HOMES list below.
   homesSheet: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTeSdQaY5ykQgyMGMnXPVO91ocPJVVUaqtDy9vjL3vCO61IM-yACcu8T9oTM_bDoy-Tbs5P9WCWZQ6V/pub?gid=448911216&single=true&output=csv", // link for the Homes tab

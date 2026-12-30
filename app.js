@@ -45,10 +45,16 @@ document.addEventListener("error", e => {
 const waiting = $("list") || $("stay") || $("host");
 if (SITE.homesSheet && waiting) waiting.innerHTML = '<p class="wrap" style="padding-block:40px">Loading homes...</p>';
 await loadSheet();
-if (SHEET.note && page !== "join") $("top").insertAdjacentHTML("beforeend", `<div class="draft" role="status">${esc(SHEET.note)}</div>`);
+let redraw = () => {};   // each page says how to show a change in the sheet
+const notice = () => {
+  document.querySelector("#top .draft")?.remove();
+  if (SHEET.note && page !== "join") $("top").insertAdjacentHTML("beforeend", `<div class="draft" role="status">${esc(SHEET.note)}</div>`);
+};
+notice();
 
-$("foot").innerHTML = `<div class="wrap"><div><a class="brand" href="index.html">${esc(SITE.name)}</a><p${HOSTS.length ? "" : " hidden"}>Homes from ${HOSTS.length} hosts in Voi.</p></div>
+const foot = () => $("foot").innerHTML = `<div class="wrap"><div><a class="brand" href="index.html">${esc(SITE.name)}</a><p${HOSTS.length ? "" : " hidden"}>Homes from ${HOSTS.length} hosts in Voi.</p></div>
 <div><a href="index.html#homes">Homes</a><a href="join.html">List your home</a>${SITE.whatsapp ? `<a href="${wa("Hello, I have a question.")}">WhatsApp</a>` : ""}${SITE.phone ? `<a href="tel:${esc(SITE.phone.replace(/\s/g, ""))}">${esc(SITE.phone)}</a>` : ""}${SITE.email ? `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>` : ""}</div></div>`;
+foot();
 
 const missing = what => `<div class="wrap"><section class="pad"><h1>${SHEET.note ? "This page could not load" : `We could not find that ${what}`}</h1><p style="margin:14px 0 20px">${SHEET.note ? "Please refresh the page in a moment." : "It may have been taken off the site."}</p><a class="btn" href="index.html#homes">See all homes</a></section></div>`;
 
@@ -57,11 +63,20 @@ if (page === "index") {
   if (params.has("check")) $("list").insertAdjacentHTML("beforebegin", `<div class="empty" id="check" style="margin-bottom:28px"><h3>${!SITE.homesSheet ? "No sheet is connected yet" : SHEET.problems.length ? `${many(SHEET.problems.length, "thing")} to fix in the sheet` : "The sheet is fine"}</h3>${SHEET.problems.length ? `<ul>${SHEET.problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}</div>`);
   // Six doors to start with, and a button for the rest.
   const doors = list => $("hosts").innerHTML = list.map(o => `<li><a href="host.html?id=${o.id}"><span class="plate"><b>${esc(o.name)}</b>${esc(o.place)}</span>${doorPic(o)}</a></li>`).join("");
-  doors(HOSTS.slice(0, 6));
-  $("allhosts").hidden = HOSTS.length <= 6;
-  $("allhosts").textContent = `Show all ${HOSTS.length} hosts`;
-  $("allhosts").addEventListener("click", () => { doors(HOSTS); $("allhosts").hidden = true; });
-  $("place").innerHTML = `<option value="">Any area</option>` + [...new Set(HOMES.map(h => h.place))].sort().map(p => `<option>${esc(p)}</option>`).join("");
+  let all = false;
+  const hosts = () => {
+    doors(all ? HOSTS : HOSTS.slice(0, 6));
+    $("allhosts").hidden = all || HOSTS.length <= 6;
+    $("allhosts").textContent = `Show all ${HOSTS.length} hosts`;
+  };
+  $("allhosts").addEventListener("click", () => { all = true; hosts(); });
+  const areas = () => {
+    const was = $("place").value, html = `<option value="">Any area</option>` + [...new Set(HOMES.map(h => h.place))].sort().map(p => `<option>${esc(p)}</option>`).join("");
+    if ($("place").innerHTML === html) return;
+    $("place").innerHTML = html; $("place").value = was;
+    if ($("place").selectedIndex < 0) $("place").value = "";
+  };
+  hosts(); areas();
   const fields = ["place", "from", "to", "guests"];
   $("place").value = params.get("place") || "";
   if ($("place").selectedIndex < 0) $("place").value = "";
@@ -69,9 +84,13 @@ if (page === "index") {
   $("guests").value = params.get("guests") || "";
   linkDates($("from"), $("to"));
   const show = () => {
-    const [place, from, to, guests] = fields.map(f => $(f).value);
     fields.forEach(f => $(f).value ? params.set(f, $(f).value) : params.delete(f));
     history.replaceState(null, "", (params.size ? "?" + params : location.pathname) + location.hash);
+    list();
+  };
+  // Uses the last search, not a half filled form, so a change in the sheet never runs a search by itself.
+  const list = () => {
+    const [place, from, to, guests] = fields.map(f => params.get(f) || "");
     const found = HOMES.filter(h => (!place || h.place === place) && (!guests || h.guests >= +guests) && (!from || !to || isFree(h, from, to)));
     const by = { low: (a, b) => (a.price || 1e9) - (b.price || 1e9), high: (a, b) => b.price - a.price, big: (a, b) => b.guests - a.guests }[$("sort").value];
     if (by) found.sort(by);
@@ -79,6 +98,7 @@ if (page === "index") {
     $("clear").hidden = !(place || from || to || guests);
     $("list").innerHTML = found.map(card).join("") || `<div class="empty"><h3>No home fits that search</h3><p style="margin-top:8px">Try other dates, another area or fewer guests.</p></div>`;
   };
+  redraw = () => { hosts(); areas(); list(); };
   $("search").addEventListener("submit", e => {
     e.preventDefault();
     // One date alone cannot be searched, so ask for the other.
@@ -93,6 +113,7 @@ if (page === "index") {
 }
 
 if (page === "host") {
+  redraw = () => {
   const o = HOSTS.find(x => x.id === params.get("id"));
   if (!o) $("host").innerHTML = missing("host");
   else {
@@ -101,22 +122,25 @@ if (page === "host") {
     $("host").innerHTML = `<div class="hosthead"><div class="wrap">${o.photo ? `<img src="photos/${esc(o.photo)}" alt="${esc(o.name)}">` : doorPic(o)}<div class="words"><h1>${esc(o.name)}, ${esc(o.place)}</h1><p>${esc(o.about)}</p></div></div></div>
     <section class="pad"><div class="wrap"><div class="head"><h2>${many(mine.length, "home")} from ${esc(o.name)}</h2><a href="index.html#homes">See every host's homes</a></div><div class="homes">${mine.map(card).join("")}</div></div></section>`;
   }
+  };
+  redraw();
 }
 
 if (page === "stay") {
-  const h = HOMES.find(x => x.id === params.get("id"));
-  if (!h) $("stay").innerHTML = missing("home");
+  let h = HOMES.find(x => x.id === params.get("id"));
+  if (!h) { $("stay").innerHTML = missing("home"); redraw = () => { if (HOMES.some(x => x.id === params.get("id"))) location.reload(); }; }
   else {
-    const o = hostOf(h);
-    document.title = `${h.name}, ${h.place} | ${SITE.name}`;
-    $("stay").innerHTML = `<a class="back" href="index.html?${trip().slice(1)}#homes">All homes</a><div class="stay"><div>
+    let o = hostOf(h);
+    const about = () => { document.title = `${h.name}, ${h.place} | ${SITE.name}`; return `
       <div class="pic" id="big">${picture(h)}</div>${h.photos.length > 1 ? `<div class="thumbs">${h.photos.map((p, i) => `<button type="button" data-i="${i}" aria-pressed="${!i}" aria-label="Photo ${i + 1}"><img src="${photoAt(p)}" alt=""></button>`).join("")}</div>` : ""}
       <h1 style="margin-top:22px">${esc(h.name)}</h1><p class="facts">${esc(h.type)} in ${esc(h.place)}. ${size(h, true)}.</p><p>${esc(h.about)}</p>
       ${h.has.length ? `<h2>What it has</h2><ul class="has">${h.has.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
       <h2>Free and booked nights</h2><div class="cals" id="cals"></div><p class="note">Crossed out nights are booked.${h.unsure ? " Some booked dates could not be loaded, so ask us before you plan around a free night." : ""}</p><button class="plain" type="button" id="prev" hidden>Earlier months</button> <button class="plain" type="button" id="next">Later months</button>
-      <div class="hostline">${o.photo ? `<img src="photos/${esc(o.photo)}" alt="${esc(o.name)}">` : doorPic(o)}<div><h2>Hosted by ${esc(o.name)}</h2><p>${esc(o.about)}</p><a class="back" style="margin:0" href="host.html?id=${o.id}">See ${esc(o.name)}'s page</a></div></div></div>
-      <form class="book" id="book"><p class="price">${price(h)}</p><div class="two"><label>Check in<input type="date" id="from" required></label><label>Check out<input type="date" id="to" required></label></div>
-      <label>Guests<select id="guests">${Array.from({ length: h.guests }, (_, i) => `<option value="${i + 1}">${many(i + 1, "guest")}</option>`).join("")}</select></label>
+      <div class="hostline">${o.photo ? `<img src="photos/${esc(o.photo)}" alt="${esc(o.name)}">` : doorPic(o)}<div><h2>Hosted by ${esc(o.name)}</h2><p>${esc(o.about)}</p><a class="back" style="margin:0" href="host.html?id=${o.id}">See ${esc(o.name)}'s page</a></div></div>`; };
+    const guestList = () => Array.from({ length: h.guests }, (_, i) => `<option value="${i + 1}">${many(i + 1, "guest")}</option>`).join("");
+    $("stay").innerHTML = `<a class="back" href="index.html?${trip().slice(1)}#homes">All homes</a><div class="stay"><div id="about">${about()}</div>
+      <form class="book" id="book"><p class="price" id="price">${price(h)}</p><div class="two"><label>Check in<input type="date" id="from" required></label><label>Check out<input type="date" id="to" required></label></div>
+      <label>Guests<select id="guests">${guestList()}</select></label>
       <label>Your name<input id="name" autocomplete="name" required></label><div class="sum" id="sum" aria-live="polite"></div>
       <button class="btn">Ask to book on WhatsApp</button><p class="note" style="margin:0">You pay nothing here. We confirm the dates with the host first.</p></form></div>`;
     $("from").value = goodDate(params.get("from")); $("to").value = goodDate(params.get("to"));
@@ -145,18 +169,49 @@ if (page === "stay") {
       calendar();
     };
     ["from", "to"].forEach(f => $(f).addEventListener("change", sum));
-    $("next").addEventListener("click", () => { shift += 2; calendar(); });
-    $("prev").addEventListener("click", () => { shift = Math.max(0, shift - 2); calendar(); });
-    document.querySelector(".thumbs")?.addEventListener("click", e => {
+    $("about").addEventListener("click", e => {
       const t = e.target.closest("button"); if (!t) return;
-      $("big").innerHTML = picture(h, +t.dataset.i);
-      document.querySelectorAll(".thumbs button").forEach(x => x.setAttribute("aria-pressed", x === t));
+      if (t.id === "next") { shift += 2; calendar(); }
+      else if (t.id === "prev") { shift = Math.max(0, shift - 2); calendar(); }
+      else {
+        $("big").innerHTML = picture(h, +t.dataset.i);
+        document.querySelectorAll(".thumbs button").forEach(x => x.setAttribute("aria-pressed", x === t));
+      }
     });
-    $("book").addEventListener("submit", e => {
+    // Shows a change without touching the dates or the name the guest has typed.
+    redraw = () => {
+      const now = HOMES.find(x => x.id === h.id);
+      if (!now) { $("stay").innerHTML = missing("home"); redraw = () => { if (HOMES.some(x => x.id === params.get("id"))) location.reload(); }; return; }
+      const facts = (x, y) => JSON.stringify([{ ...x, booked: 0 }, y]), before = facts(h, o);
+      h = now; o = hostOf(h);
+      if (facts(h, o) !== before) {
+        const g = $("guests").value;
+        $("about").innerHTML = about(); $("price").innerHTML = price(h);
+        $("guests").innerHTML = guestList(); $("guests").value = Math.min(h.guests, g);
+      }
+      sum();
+    };
+    let sending = false;
+    $("book").addEventListener("submit", async e => {
       e.preventDefault();
+      if (sending) return;
       if (!ok()) return $("from").focus();
+      // The tab has to open on the click itself, or phones block it. It waits while we check the nights once more.
+      const tab = SITE.homesSheet ? window.open("", "_blank") : null;
+      if (tab) try { tab.opener = null; tab.document.body.textContent = "Checking your dates..."; } catch {}
+      const shown = total();
+      sending = true;
+      try { if (SITE.homesSheet) await refresh(2500); } finally { sending = false; }
+      // Taken, taken off the site, or a new price: stay here and let the guest see it first.
+      if (!$("book") || !ok() || total() !== shown || +$("guests").value > h.guests) {
+        tab?.close();
+        if ($("book") && ok()) $("sum").textContent = `The price has changed. It is now ${total()}. Press the button again if that is fine.`;
+        $("sum")?.scrollIntoView({ block: "center" });
+        return;
+      }
       const text = `Hello, I would like to book ${h.name} in ${h.place} (host: ${o.name}).\nCheck in: ${human($("from").value)}\nCheck out: ${human($("to").value)}\nGuests: ${$("guests").value}\nTotal shown: ${total()}\nMy name is ${$("name").value.trim()}. Is it free?`;
-      window.open(wa(text, SITE.requestsGoTo === "host" ? o.whatsapp || SITE.whatsapp : SITE.whatsapp), "_blank", "noopener");
+      const link = wa(text, SITE.requestsGoTo === "host" ? o.whatsapp || SITE.whatsapp : SITE.whatsapp);
+      if (tab && !tab.closed) tab.location.replace(link); else location.href = link;
     });
     sum();
   }
@@ -167,4 +222,18 @@ if (page === "join") $("join").addEventListener("submit", e => {
   const note = $("jnote").value.trim();
   window.open(wa(`Hello, my name is ${$("jname").value.trim()} and I would like to list my BnB.\nTown or area: ${$("jplace").value.trim()}\nNumber of homes: ${$("jcount").value}\nType: ${$("jtype").value}${note ? "\n" + note : ""}`), "_blank", "noopener");
 });
+
+// Looks at the sheet again while the page is open and in view, and when someone comes back to it.
+let last = Date.now();
+async function refresh(wait) {
+  last = Date.now();
+  // A check that fails changes nothing. The next one tries again.
+  try { await Promise.race([checkSheet(wait).then(yes => { if (yes) changed(); }), new Promise(r => setTimeout(r, wait || 20000))]); } catch {}
+}
+function changed() { notice(); foot(); redraw(); }
+if (SITE.homesSheet && page !== "join") {
+  const due = () => { if (!document.hidden && Date.now() - last >= SITE.checkEvery * 1000) refresh(); };
+  setInterval(due, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - last > 10000) refresh(); });
+}
 })();
