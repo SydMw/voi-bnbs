@@ -1,9 +1,9 @@
 // Everything about the business, the hosts and the homes is in this file.
 // All of it is SAMPLE content until the client sends the real details.
 const SITE = {
-  name: "Wageni Stays",       // sample name
+  name: "Voi BnBs",
   draft: true,                // false removes the draft bar
-  whatsapp: "",               // the client's number, like 254712345678
+  whatsapp: "254727913094",   // gets every booking request. The client's number, like 254712345678
   phone: "",
   email: "",
   // "office": every booking request goes to the client's WhatsApp.
