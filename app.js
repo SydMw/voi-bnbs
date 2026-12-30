@@ -24,7 +24,8 @@ function openWa(link, after) {
   after.innerHTML = `Press send in WhatsApp to finish. If it did not open, <a href="${esc(link)}" target="_blank" rel="noopener">open WhatsApp here</a>.`;
   after.hidden = false;
 }
-const trip = () => { const q = new URLSearchParams(); for (const k of ["from", "to", "guests"]) if (params.get(k)) q.set(k, params.get(k)); return q.size ? "&" + q : ""; };
+const online = !!SITE.booking?.link && (SITE.booking.open || params.has("try"));
+const trip = () => { const q = new URLSearchParams(); for (const k of ["from", "to", "guests"]) if (params.get(k)) q.set(k, params.get(k)); if (params.has("try")) q.set("try", ""); return q.size ? "&" + q : ""; };
 const photoAt = p => /^https:\/\//.test(p) ? esc(p) : "photos/" + encodeURIComponent(p);
 const picture = (h, i = 0) => h.photos.length ? `<img src="${photoAt(h.photos[i])}" alt="${esc(h.name)}" data-home="${h.id}">` : sceneArt(h.scene, hostOf(h).color, HOMES.indexOf(h));
 const doorPic = o => o.doorPhoto ? `<img class="door" src="photos/${esc(o.doorPhoto)}" alt="" width="390" height="650">` : doorArt(o.door, o.color);
@@ -86,6 +87,11 @@ if (page === "index") {
     if ($("place").selectedIndex < 0) $("place").value = "";
   };
   hosts(); areas();
+  if (online) {
+    const [, two, three] = document.querySelectorAll("#how li");
+    two.innerHTML = "<h3>Book your nights</h3><p>Leave your name and phone number. The nights are held for you and you get a booking number.</p>";
+    three.innerHTML = "<h3>Get your answer</h3><p>We check with the host and tell you how to pay. The booking is final once we confirm it.</p>";
+  }
   const fields = ["place", "from", "to", "guests"];
   $("place").value = params.get("place") || "";
   if ($("place").selectedIndex < 0) $("place").value = "";
@@ -150,8 +156,8 @@ if (page === "stay") {
     $("stay").innerHTML = `<a class="back" href="index.html?${trip().slice(1)}#homes">All homes</a><div class="stay"><div id="about">${about()}</div>
       <form class="book" id="book"><p class="price" id="price">${price(h)}</p><div class="two"><label>Check in<input type="date" id="from" required></label><label>Check out<input type="date" id="to" required></label></div>
       <label>Guests<select id="guests">${guestList()}</select></label>
-      <label>Your name<input id="name" autocomplete="name" required></label><div class="sum" id="sum" aria-live="polite"></div>
-      <button class="btn">Ask to book on WhatsApp</button><p class="sum" id="after" role="status" hidden></p><p class="note" style="margin:0">You pay nothing here. We confirm the dates with the host first.</p></form></div>`;
+      <label>Your name<input id="name" autocomplete="name" maxlength="80" required></label>${online ? '<label>Phone number<input id="phone" type="tel" autocomplete="tel" placeholder="0712 345 678" maxlength="25" required></label><input id="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="trap">' : ""}<div class="sum" id="sum" aria-live="polite"></div>
+      <button class="btn" id="go">${online ? "Book these nights" : "Ask to book on WhatsApp"}</button><p class="sum" id="after" role="status" hidden></p><p class="note" style="margin:0">${online ? `You pay nothing now. We hold the nights for you while we check with the host, and use your name and number only for this booking. Any question? <a href="${wa(`Hello, I have a question about ${h.name}.`)}" target="_blank" rel="noopener">Ask on WhatsApp</a>.` : "You pay nothing here. We confirm the dates with the host first."}</p></form><section class="book" id="done" tabindex="-1" hidden></section></div>`;
     $("from").value = goodDate(params.get("from")); $("to").value = goodDate(params.get("to"));
     $("guests").value = Math.min(h.guests, Math.max(1, parseInt(params.get("guests")) || Math.min(2, h.guests)));
     linkDates($("from"), $("to"));
@@ -171,9 +177,13 @@ if (page === "stay") {
     };
     const ok = () => $("from").value >= today && $("to").value > $("from").value && isFree(h, $("from").value, $("to").value);
     const total = () => { const n = nights($("from").value, $("to").value); return SITE.showPrices && h.price ? `${many(n, "night")}, ${money(n * h.price)}` : many(n, "night"); };
+    let sent = null, busy = false;   // sent: a booking whose answer has not arrived. Sending it again is safe.
     const sum = () => {
-      $("after").hidden = true;
-      const a = $("from").value, b = $("to").value, bad = a && b && !ok();
+      const a = $("from").value, b = $("to").value;
+      // Our own booking may be what took these nights, when its answer got lost on the way.
+      const mine = sent?.lost && sent.from === a && sent.to === b;
+      if (!mine) $("after").hidden = true;
+      const bad = a && b && !mine && !ok();
       $("sum").className = "sum" + (bad ? " bad" : "");
       $("sum").textContent = !a || !b ? "Choose your dates to see the total." : bad ? "Some of those nights are not available. Please choose other dates." : total();
       calendar();
@@ -191,6 +201,8 @@ if (page === "stay") {
     // Shows a change without touching the dates or the name the guest has typed.
     redraw = () => {
       const now = HOMES.find(x => x.id === h.id);
+      if (!now && !$("done").hidden) return;   // keep the booking number on screen
+      if (!now && busy) return;
       if (!now) { $("stay").innerHTML = missing("home"); redraw = () => { if (HOMES.some(x => x.id === params.get("id"))) location.reload(); }; return; }
       const facts = (x, y) => JSON.stringify([{ ...x, booked: 0 }, y]), before = facts(h, o);
       h = now; o = hostOf(h);
@@ -205,8 +217,46 @@ if (page === "stay") {
     const early = () => { if (SITE.homesSheet && Date.now() - last > 10000) refresh(); };
     ["from", "to", "guests"].forEach(f => $(f).addEventListener("change", early));
     $("name").addEventListener("focus", early);
+    const bookOnline = async () => {
+      if (busy) return;
+      const ask = { home: h.name, from: $("from").value, to: $("to").value, guests: +$("guests").value, name: $("name").value.trim(), phone: $("phone").value.trim(), website: $("website").value };
+      const key = JSON.stringify(ask), again = sent?.key === key;
+      if (!again && !ok()) { $("sum").scrollIntoView({ block: "center" }); return $("from").focus({ preventScroll: true }); }
+      if (!again) sent = { key, from: ask.from, to: ask.to, request: crypto.randomUUID(), total: SITE.showPrices ? nights(ask.from, ask.to) * (h.price || 0) : 0 };
+      const tell = text => { $("after").textContent = text; $("after").className = "sum bad"; $("after").hidden = false; };
+      const fields = [...$("book").elements];
+      busy = true; $("after").hidden = true; $("go").textContent = "Booking your nights...";
+      fields.forEach(f => f.disabled = true);
+      let got = null;
+      try {
+        // Plain text on purpose: Google does not accept JSON sent straight from another website.
+        const res = await fetch(SITE.booking.link, { method: "POST", body: JSON.stringify({ ...ask, request: sent.request, total: sent.total }), signal: AbortSignal.timeout(40000) });
+        got = await res.json();
+      } catch {}
+      busy = false; $("go").textContent = "Book these nights";
+      fields.forEach(f => f.disabled = false);
+      if (!got) sent.lost = true;
+      if (!got) return tell("We did not get an answer. Check your internet, then press the button again. You will not be booked twice.");
+      if (!got.ok) {
+        // After an error on our side the same request can go again. After a clear no, start afresh.
+        if (got.why !== "error" && got.why !== "busy") sent = null;
+        if (["taken", "price", "gone"].includes(got.why)) await refresh(8000);
+        if (!$("book")) return;
+        tell(got.message);
+        if (got.why === "phone") $("phone").focus();
+        return;
+      }
+      $("done").innerHTML = `<h2>Your nights are held</h2><p>Your booking number is <b>${esc(got.number)}</b>. Please keep it.</p>
+        <p>${esc(h.name)}, ${esc(h.place)}<br>${human(ask.from)} to ${human(ask.to)}<br>${many(got.nights, "night")}, ${many(ask.guests, "guest")}${got.total ? `<br><b>${money(got.total)}</b> in total` : ""}</p>
+        <p>We are checking with ${esc(o.name)}. We will send the answer and how to pay to ${esc(ask.phone)}. The booking is not final until then.</p>
+        <a class="btn" href="${wa(`Hello, my booking number is ${got.number}. I have a question.`)}" target="_blank" rel="noopener">Ask about it on WhatsApp</a><a class="back" style="margin:0" href="index.html#homes">See all homes</a>`;
+      $("book").hidden = true; $("done").hidden = false;
+      $("done").scrollIntoView({ block: "center" }); $("done").focus({ preventScroll: true });
+      sent = null; refresh();
+    };
     $("book").addEventListener("submit", e => {
       e.preventDefault();
+      if (online) return bookOnline();
       if (!ok()) { $("sum").scrollIntoView({ block: "center" }); return $("from").focus({ preventScroll: true }); }
       const text = `Hello, I would like to book ${h.name} in ${h.place} (host: ${o.name}).\nCheck in: ${human($("from").value)}\nCheck out: ${human($("to").value)}\nGuests: ${$("guests").value}\nTotal shown: ${total()}\nMy name is ${$("name").value.trim()}. Is it free?`;
       openWa(wa(text, SITE.requestsGoTo === "host" ? o.whatsapp || SITE.whatsapp : SITE.whatsapp), $("after"));

@@ -66,6 +66,7 @@ footer a{display:inline-flex;min-height:44px;align-items:center;margin-right:20p
 .hostline img:not(.door){border-radius:8px;aspect-ratio:1;object-fit:cover}
 .hostline h2{margin:0 0 6px}
 .book{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:22px;display:grid;gap:14px;position:sticky;top:18px}
+.book[hidden]{display:none}.trap{position:absolute;left:-9999px;width:1px;height:1px}.btn:disabled{opacity:.7;cursor:wait}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .sum{background:var(--pale);border-radius:8px;padding:12px 14px}
 .sum.bad{background:#ffe0e4;color:#7f0a2b;font-weight:600}

@@ -13,6 +13,9 @@ const SITE = {
   // The sheet itself. While it is shared as "Anyone with the link, Viewer", changes show within seconds.
   // If it cannot be read, the site uses the two published links below, which run about 5 minutes late.
   sheet: { id: "1HywQWaaWzQEHEKSydI5DWLGifvGzyUgRFc29PBMPm9c", homes: "448911216", dates: "1406582502" },
+  // Online booking. link: the web app address from Google (see booking-script.gs).
+  // While open is false guests ask on WhatsApp, and only a home's page ending in &try shows the booking form.
+  booking: { link: "", open: false },
   checkEvery: 60,             // seconds between checks while someone has a page open
   // The Google Sheet: File, Share, Publish to web, pick ONE tab, pick CSV, copy the link.
   // While homesSheet is empty the site uses the HOMES list below.
