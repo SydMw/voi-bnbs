@@ -147,22 +147,25 @@ function book(ask) {
 }
 
 function tellOwner(b) {
-  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `New booking ${b.number}: ${b.home}, ${human(b.from)} to ${human(b.to)}`,
-`${b.name} wants to book ${b.home}.
-
-Host: ${b.host}
-Check in: ${human(b.from)}
-Check out: ${human(b.to)} (${b.nights} ${b.nights === 1 ? "night" : "nights"})
-Guests: ${b.guests}
-Total shown: ${b.total ? money(b.total) : "ask for price"}
-Phone: +${b.phone}
-${b.state === "unsure" ? "\nTake care: some booked dates for this home in the sheet could not be read, so check that these nights are free.\n" : ""}
-The nights are held. What to do now:
-1. Ask ${b.host} if the home is free.
-2. In your private sheet, change the status to Confirmed or Cancelled. Cancelled opens the nights again.
-3. Tell the customer on WhatsApp: ${b.chat}
-
-Your private sheet: ${privateTab().getParent().getUrl()}`);
+  const lines = [
+    `${b.name} wants to book ${b.home}.`,
+    "",
+    `Host: ${b.host}`,
+    `Check in: ${human(b.from)}`,
+    `Check out: ${human(b.to)} (${b.nights} ${b.nights === 1 ? "night" : "nights"})`,
+    `Guests: ${b.guests}`,
+    `Total shown: ${b.total ? money(b.total) : "ask for price"}`,
+    `Phone: +${b.phone}`,
+    "",
+    ...(b.state === "unsure" ? ["Take care: some booked dates for this home in the sheet could not be read, so check that these nights are free.", ""] : []),
+    "The nights are held. What to do now:",
+    `1. Ask ${b.host} if the home is free.`,
+    "2. In your private sheet, change the status to Confirmed or Cancelled. Cancelled opens the nights again.",
+    `3. Tell the customer on WhatsApp: ${b.chat}`,
+    "",
+    `Your private sheet: ${privateTab().getParent().getUrl()}`
+  ];
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `New booking ${b.number}: ${b.home}, ${human(b.from)} to ${human(b.to)}`, lines.join("\n"));
 }
 
 // Runs when you change something in the private sheet.
