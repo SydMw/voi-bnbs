@@ -47,7 +47,7 @@ if (SITE.homesSheet && waiting) waiting.innerHTML = '<p class="wrap" style="padd
 await loadSheet();
 if (SHEET.note && page !== "join") $("top").insertAdjacentHTML("beforeend", `<div class="draft" role="status">${esc(SHEET.note)}</div>`);
 
-$("foot").innerHTML = `<div class="wrap"><div><a class="brand" href="index.html">${esc(SITE.name)}</a><p${HOSTS.length ? "" : " hidden"}>Homes from ${HOSTS.length} hosts in ${new Set(HOMES.map(h => h.place)).size} towns.</p></div>
+$("foot").innerHTML = `<div class="wrap"><div><a class="brand" href="index.html">${esc(SITE.name)}</a><p${HOSTS.length ? "" : " hidden"}>Homes from ${HOSTS.length} hosts in Voi.</p></div>
 <div><a href="index.html#homes">Homes</a><a href="join.html">List your home</a>${SITE.whatsapp ? `<a href="${wa("Hello, I have a question.")}">WhatsApp</a>` : ""}${SITE.phone ? `<a href="tel:${esc(SITE.phone.replace(/\s/g, ""))}">${esc(SITE.phone)}</a>` : ""}${SITE.email ? `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>` : ""}</div></div>`;
 
 const missing = what => `<div class="wrap"><section class="pad"><h1>${SHEET.note ? "This page could not load" : `We could not find that ${what}`}</h1><p style="margin:14px 0 20px">${SHEET.note ? "Please refresh the page in a moment." : "It may have been taken off the site."}</p><a class="btn" href="index.html#homes">See all homes</a></section></div>`;
@@ -61,7 +61,7 @@ if (page === "index") {
   $("allhosts").hidden = HOSTS.length <= 6;
   $("allhosts").textContent = `Show all ${HOSTS.length} hosts`;
   $("allhosts").addEventListener("click", () => { doors(HOSTS); $("allhosts").hidden = true; });
-  $("place").innerHTML = `<option value="">Any town</option>` + [...new Set(HOMES.map(h => h.place))].sort().map(p => `<option>${esc(p)}</option>`).join("");
+  $("place").innerHTML = `<option value="">Any area</option>` + [...new Set(HOMES.map(h => h.place))].sort().map(p => `<option>${esc(p)}</option>`).join("");
   const fields = ["place", "from", "to", "guests"];
   $("place").value = params.get("place") || "";
   if ($("place").selectedIndex < 0) $("place").value = "";
@@ -77,7 +77,7 @@ if (page === "index") {
     if (by) found.sort(by);
     $("count").textContent = `${many(found.length, "home")}${place ? " in " + place : ""}${from && to ? ` free ${human(from)} to ${human(to)}` : ""}`;
     $("clear").hidden = !(place || from || to || guests);
-    $("list").innerHTML = found.map(card).join("") || `<div class="empty"><h3>No home fits that search</h3><p style="margin-top:8px">Try other dates, another town or fewer guests.</p></div>`;
+    $("list").innerHTML = found.map(card).join("") || `<div class="empty"><h3>No home fits that search</h3><p style="margin-top:8px">Try other dates, another area or fewer guests.</p></div>`;
   };
   $("search").addEventListener("submit", e => {
     e.preventDefault();

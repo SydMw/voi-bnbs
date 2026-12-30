@@ -63,6 +63,8 @@ function homesFrom(text, problems) {
       has: (r["what it has"] || "").split(",").map(plainText).filter(Boolean), about: r.about || "",
       photos: (r.photos || "").split(",").map(plainText).filter(Boolean), booked: [] });
   }
+  // Hosts take the area of their first home, so moving a home in the sheet moves its host too.
+  for (const o of hosts) o.place = (homes.find(h => h.host === o.id && !h.hidden) || o).place;
   if (!homes.some(h => !h.hidden)) throw Error("the Homes tab has no home that can be shown");
   return { homes, hosts };
 }
