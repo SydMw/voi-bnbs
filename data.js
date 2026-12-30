@@ -2,7 +2,7 @@
 // All of it is SAMPLE content until the client sends the real details.
 const SITE = {
   name: "Voi BnBs",
-  draft: true,                // false removes the draft bar
+  draft: true,                // true keeps the "Sample photo" notes and lets samples show if the sheet fails
   whatsapp: "254727913094",   // gets every booking request. The client's number, like 254712345678
   phone: "",
   email: "",

@@ -33,7 +33,7 @@ function linkDates(from, to) {
 // Ignore broken or past dates in a link.
 const goodDate = s => /^\d{4}-\d\d-\d\d$/.test(s || "") && iso(parse(s)) === s && s >= today ? s : "";
 
-$("top").innerHTML = `${SITE.draft ? '<div class="draft">Draft for review. Hosts, homes, photos, prices and dates are samples.</div>' : ""}
+$("top").innerHTML = `
 <header class="top"><div class="wrap"><a class="brand" href="index.html">${esc(SITE.name)}</a><nav aria-label="Main"><a href="index.html#homes">Homes</a><a href="index.html#how">How it works</a><a href="join.html"${page === "join" ? ' aria-current="page"' : ""}>List your home</a></nav></div></header>`;
 // A photo that does not load gives way to the drawing.
 document.addEventListener("error", e => {
