@@ -12,8 +12,8 @@ const SITE = {
   showPrices: true,           // false shows "Ask for price"
   // The Google Sheet: File, Share, Publish to web, pick ONE tab, pick CSV, copy the link.
   // While homesSheet is empty the site uses the HOMES list below.
-  homesSheet: "",             // link for the Homes tab
-  datesSheet: ""              // link for the Booked dates tab. Never put guest names in it: it is public.
+  homesSheet: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTeSdQaY5ykQgyMGMnXPVO91ocPJVVUaqtDy9vjL3vCO61IM-yACcu8T9oTM_bDoy-Tbs5P9WCWZQ6V/pub?gid=448911216&single=true&output=csv", // link for the Homes tab
+  datesSheet: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTeSdQaY5ykQgyMGMnXPVO91ocPJVVUaqtDy9vjL3vCO61IM-yACcu8T9oTM_bDoy-Tbs5P9WCWZQ6V/pub?gid=1406582502&single=true&output=csv" // link for the Booked dates tab. Never put guest names in it: it is public.
 };
 
 // To add a host: copy one block and give it a new id.
