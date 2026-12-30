@@ -111,7 +111,6 @@ if (page === "stay") {
     document.title = `${h.name}, ${h.place} | ${SITE.name}`;
     $("stay").innerHTML = `<a class="back" href="index.html?${trip().slice(1)}#homes">All homes</a><div class="stay"><div>
       <div class="pic" id="big">${picture(h)}</div>${h.photos.length > 1 ? `<div class="thumbs">${h.photos.map((p, i) => `<button type="button" data-i="${i}" aria-pressed="${!i}" aria-label="Photo ${i + 1}"><img src="${photoAt(p)}" alt=""></button>`).join("")}</div>` : ""}
-      ${SITE.draft ? '<p class="note">Sample photo. Real photos of this home will go here.</p>' : ""}
       <h1 style="margin-top:22px">${esc(h.name)}</h1><p class="facts">${esc(h.type)} in ${esc(h.place)}. ${size(h, true)}.</p><p>${esc(h.about)}</p>
       ${h.has.length ? `<h2>What it has</h2><ul class="has">${h.has.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
       <h2>Free and booked nights</h2><div class="cals" id="cals"></div><p class="note">Crossed out nights are booked.${h.unsure ? " Some booked dates could not be loaded, so ask us before you plan around a free night." : ""}</p><button class="plain" type="button" id="prev" hidden>Earlier months</button> <button class="plain" type="button" id="next">Later months</button>
