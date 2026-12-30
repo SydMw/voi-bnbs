@@ -9,7 +9,11 @@ const SITE = {
   // "office": every booking request goes to the client's WhatsApp.
   // "host": it goes to that host's own WhatsApp (add a whatsapp number to each host).
   requestsGoTo: "office",
-  showPrices: true            // false shows "Ask for price"
+  showPrices: true,           // false shows "Ask for price"
+  // The Google Sheet: File, Share, Publish to web, pick ONE tab, pick CSV, copy the link.
+  // While homesSheet is empty the site uses the HOMES list below.
+  homesSheet: "",             // link for the Homes tab
+  datesSheet: ""              // link for the Booked dates tab. Never put guest names in it: it is public.
 };
 
 // To add a host: copy one block and give it a new id.
@@ -24,6 +28,7 @@ const HOSTS = [
   { id: "njeri",  name: "Njeri",  place: "Nanyuki",  door: "glass",  color: "#3b1a45", doorPhoto: "door-njeri.jpg", photo: "", whatsapp: "", about: "Njeri hosts people who come to Nanyuki for the cool air and the mountain." }
 ];
 
+// Used only while there is no Google Sheet link above.
 // To add a home: copy one block, give it a new id and use the id of its host.
 // scene: beach, city, cottage or savannah (the drawing shown until photos are added)
 // The photos now are free stand-ins from StockSnap (CC0), not the real homes.

@@ -13,12 +13,14 @@ const many = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const hostOf = h => HOSTS.find(x => x.id === h.host);
 const isFree = (h, a, b) => !h.booked.some(([x, y]) => a < y && b > x);
 const price = h => SITE.showPrices && h.price ? `<b>${money(h.price)}</b> a night` : "<b>Ask for price</b>";
+const size = (h, all) => [many(h.guests, "guest"), h.beds && many(h.beds, "bedroom"), all && h.baths && many(h.baths, "bathroom")].filter(Boolean).join(", ");
 const wa = (text, number = SITE.whatsapp) => `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 const trip = () => { const q = new URLSearchParams(); for (const k of ["from", "to", "guests"]) if (params.get(k)) q.set(k, params.get(k)); return q.size ? "&" + q : ""; };
-const picture = (h, i = 0) => h.photos.length ? `<img src="photos/${esc(h.photos[i])}" alt="${esc(h.name)}">` : sceneArt(h.scene, hostOf(h).color, HOMES.indexOf(h));
+const photoAt = p => /^https:\/\//.test(p) ? esc(p) : "photos/" + encodeURIComponent(p);
+const picture = (h, i = 0) => h.photos.length ? `<img src="${photoAt(h.photos[i])}" alt="${esc(h.name)}" data-home="${h.id}">` : sceneArt(h.scene, hostOf(h).color, HOMES.indexOf(h));
 const doorPic = o => o.doorPhoto ? `<img class="door" src="photos/${esc(o.doorPhoto)}" alt="" width="390" height="650">` : doorArt(o.door, o.color);
 const card = h => `<article class="home"><div class="pic">${picture(h)}</div><h3><a href="stay.html?id=${h.id}${trip()}">${esc(h.name)}</a></h3>
-  <p>${esc(h.type)} in ${esc(h.place)}, hosted by ${esc(hostOf(h).name)}</p><p>${many(h.guests, "guest")}, ${many(h.beds, "bedroom")}</p><p class="price">${price(h)}</p></article>`;
+  <p>${esc(h.type)} in ${esc(h.place)}, hosted by ${esc(hostOf(h).name)}</p><p>${size(h)}</p><p class="price">${price(h)}</p></article>`;
 
 // Check out can never be before the day after check in.
 function linkDates(from, to) {
@@ -33,12 +35,26 @@ const goodDate = s => /^\d{4}-\d\d-\d\d$/.test(s || "") && iso(parse(s)) === s &
 
 $("top").innerHTML = `${SITE.draft ? '<div class="draft">Draft for review. Hosts, homes, photos, prices and dates are samples.</div>' : ""}
 <header class="top"><div class="wrap"><a class="brand" href="index.html">${esc(SITE.name)}</a><nav aria-label="Main"><a href="index.html#homes">Homes</a><a href="index.html#how">How it works</a><a href="join.html"${page === "join" ? ' aria-current="page"' : ""}>List your home</a></nav></div></header>`;
-$("foot").innerHTML = `<div class="wrap"><div><a class="brand" href="index.html">${esc(SITE.name)}</a><p>Homes from ${HOSTS.length} hosts in ${new Set(HOMES.map(h => h.place)).size} towns.</p></div>
+// A photo that does not load gives way to the drawing.
+document.addEventListener("error", e => {
+  const h = HOMES.find(x => x.id === e.target.dataset?.home);
+  if (h) e.target.outerHTML = sceneArt(h.scene, hostOf(h).color, HOMES.indexOf(h));
+}, true);
+
+(async () => {
+const waiting = $("list") || $("stay") || $("host");
+if (SITE.homesSheet && waiting) waiting.innerHTML = '<p class="wrap" style="padding-block:40px">Loading homes...</p>';
+await loadSheet();
+if (SHEET.note && page !== "join") $("top").insertAdjacentHTML("beforeend", `<div class="draft" role="status">${esc(SHEET.note)}</div>`);
+
+$("foot").innerHTML = `<div class="wrap"><div><a class="brand" href="index.html">${esc(SITE.name)}</a><p${HOSTS.length ? "" : " hidden"}>Homes from ${HOSTS.length} hosts in ${new Set(HOMES.map(h => h.place)).size} towns.</p></div>
 <div><a href="index.html#homes">Homes</a><a href="join.html">List your home</a>${SITE.whatsapp ? `<a href="${wa("Hello, I have a question.")}">WhatsApp</a>` : ""}${SITE.phone ? `<a href="tel:${esc(SITE.phone.replace(/\s/g, ""))}">${esc(SITE.phone)}</a>` : ""}${SITE.email ? `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>` : ""}</div></div>`;
 
-const missing = what => `<div class="wrap"><section class="pad"><h1>We could not find that ${what}</h1><p style="margin:14px 0 20px">It may have been taken off the site.</p><a class="btn" href="index.html#homes">See all homes</a></section></div>`;
+const missing = what => `<div class="wrap"><section class="pad"><h1>${SHEET.note ? "This page could not load" : `We could not find that ${what}`}</h1><p style="margin:14px 0 20px">${SHEET.note ? "Please refresh the page in a moment." : "It may have been taken off the site."}</p><a class="btn" href="index.html#homes">See all homes</a></section></div>`;
 
 if (page === "index") {
+  // Open index.html?check to see which rows of the sheet need fixing.
+  if (params.has("check")) $("list").insertAdjacentHTML("beforebegin", `<div class="empty" id="check" style="margin-bottom:28px"><h3>${!SITE.homesSheet ? "No sheet is connected yet" : SHEET.problems.length ? `${many(SHEET.problems.length, "thing")} to fix in the sheet` : "The sheet is fine"}</h3>${SHEET.problems.length ? `<ul>${SHEET.problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}</div>`);
   // Six doors to start with, and a button for the rest.
   const doors = list => $("hosts").innerHTML = list.map(o => `<li><a href="host.html?id=${o.id}"><span class="plate"><b>${esc(o.name)}</b>${esc(o.place)}</span>${doorPic(o)}</a></li>`).join("");
   doors(HOSTS.slice(0, 6));
@@ -57,7 +73,7 @@ if (page === "index") {
     fields.forEach(f => $(f).value ? params.set(f, $(f).value) : params.delete(f));
     history.replaceState(null, "", (params.size ? "?" + params : location.pathname) + location.hash);
     const found = HOMES.filter(h => (!place || h.place === place) && (!guests || h.guests >= +guests) && (!from || !to || isFree(h, from, to)));
-    const by = { low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price, big: (a, b) => b.guests - a.guests }[$("sort").value];
+    const by = { low: (a, b) => (a.price || 1e9) - (b.price || 1e9), high: (a, b) => b.price - a.price, big: (a, b) => b.guests - a.guests }[$("sort").value];
     if (by) found.sort(by);
     $("count").textContent = `${many(found.length, "home")}${place ? " in " + place : ""}${from && to ? ` free ${human(from)} to ${human(to)}` : ""}`;
     $("clear").hidden = !(place || from || to || guests);
@@ -94,11 +110,11 @@ if (page === "stay") {
     const o = hostOf(h);
     document.title = `${h.name}, ${h.place} | ${SITE.name}`;
     $("stay").innerHTML = `<a class="back" href="index.html?${trip().slice(1)}#homes">All homes</a><div class="stay"><div>
-      <div class="pic" id="big">${picture(h)}</div>${h.photos.length > 1 ? `<div class="thumbs">${h.photos.map((p, i) => `<button type="button" data-i="${i}" aria-pressed="${!i}" aria-label="Photo ${i + 1}"><img src="photos/${esc(p)}" alt=""></button>`).join("")}</div>` : ""}
+      <div class="pic" id="big">${picture(h)}</div>${h.photos.length > 1 ? `<div class="thumbs">${h.photos.map((p, i) => `<button type="button" data-i="${i}" aria-pressed="${!i}" aria-label="Photo ${i + 1}"><img src="${photoAt(p)}" alt=""></button>`).join("")}</div>` : ""}
       ${SITE.draft ? '<p class="note">Sample photo. Real photos of this home will go here.</p>' : ""}
-      <h1 style="margin-top:22px">${esc(h.name)}</h1><p class="facts">${esc(h.type)} in ${esc(h.place)}. ${many(h.guests, "guest")}, ${many(h.beds, "bedroom")}, ${many(h.baths, "bathroom")}.</p><p>${esc(h.about)}</p>
-      <h2>What it has</h2><ul class="has">${h.has.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
-      <h2>Free and booked nights</h2><div class="cals" id="cals"></div><p class="note">Crossed out nights are booked.</p><button class="plain" type="button" id="prev" hidden>Earlier months</button> <button class="plain" type="button" id="next">Later months</button>
+      <h1 style="margin-top:22px">${esc(h.name)}</h1><p class="facts">${esc(h.type)} in ${esc(h.place)}. ${size(h, true)}.</p><p>${esc(h.about)}</p>
+      ${h.has.length ? `<h2>What it has</h2><ul class="has">${h.has.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      <h2>Free and booked nights</h2><div class="cals" id="cals"></div><p class="note">Crossed out nights are booked.${h.unsure ? " Some booked dates could not be loaded, so ask us before you plan around a free night." : ""}</p><button class="plain" type="button" id="prev" hidden>Earlier months</button> <button class="plain" type="button" id="next">Later months</button>
       <div class="hostline">${o.photo ? `<img src="photos/${esc(o.photo)}" alt="${esc(o.name)}">` : doorPic(o)}<div><h2>Hosted by ${esc(o.name)}</h2><p>${esc(o.about)}</p><a class="back" style="margin:0" href="host.html?id=${o.id}">See ${esc(o.name)}'s page</a></div></div></div>
       <form class="book" id="book"><p class="price">${price(h)}</p><div class="two"><label>Check in<input type="date" id="from" required></label><label>Check out<input type="date" id="to" required></label></div>
       <label>Guests<select id="guests">${Array.from({ length: h.guests }, (_, i) => `<option value="${i + 1}">${many(i + 1, "guest")}</option>`).join("")}</select></label>
@@ -152,3 +168,4 @@ if (page === "join") $("join").addEventListener("submit", e => {
   const note = $("jnote").value.trim();
   window.open(wa(`Hello, my name is ${$("jname").value.trim()} and I would like to list my BnB.\nTown or area: ${$("jplace").value.trim()}\nNumber of homes: ${$("jcount").value}\nType: ${$("jtype").value}${note ? "\n" + note : ""}`), "_blank", "noopener");
 });
+})();
