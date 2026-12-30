@@ -1,0 +1,153 @@
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const params = new URLSearchParams(location.search);
+const page = document.body.dataset.page;
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const addDay = (s, n = 1) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+const today = iso(new Date());
+const human = s => parse(s).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const nights = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
+const money = n => "KSh " + n.toLocaleString("en-KE");
+const many = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const hostOf = h => HOSTS.find(x => x.id === h.host);
+const isFree = (h, a, b) => !h.booked.some(([x, y]) => a < y && b > x);
+const price = h => SITE.showPrices && h.price ? `<b>${money(h.price)}</b> a night` : "<b>Ask for price</b>";
+const wa = (text, number = SITE.whatsapp) => `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+const trip = () => { const q = new URLSearchParams(); for (const k of ["from", "to", "guests"]) if (params.get(k)) q.set(k, params.get(k)); return q.size ? "&" + q : ""; };
+const picture = (h, i = 0) => h.photos.length ? `<img src="photos/${esc(h.photos[i])}" alt="${esc(h.name)}">` : sceneArt(h.scene, hostOf(h).color, HOMES.indexOf(h));
+const card = h => `<article class="home"><div class="pic">${picture(h)}</div><h3><a href="stay.html?id=${h.id}${trip()}">${esc(h.name)}</a></h3>
+  <p>${esc(h.type)} in ${esc(h.place)}, hosted by ${esc(hostOf(h).name)}</p><p>${many(h.guests, "guest")}, ${many(h.beds, "bedroom")}</p><p class="price">${price(h)}</p></article>`;
+
+// Check out can never be before the day after check in.
+function linkDates(from, to) {
+  const fix = () => {
+    from.min = today; to.min = addDay(from.value || today);
+    if (to.value && to.value < to.min) to.value = "";
+  };
+  from.addEventListener("change", fix); fix();
+}
+// Ignore broken or past dates in a link.
+const goodDate = s => /^\d{4}-\d\d-\d\d$/.test(s || "") && iso(parse(s)) === s && s >= today ? s : "";
+
+$("top").innerHTML = `${SITE.draft ? '<div class="draft">Draft for review. Hosts, homes, prices and dates are samples.</div>' : ""}
+<header class="top"><div class="wrap"><a class="brand" href="index.html">${esc(SITE.name)}</a><nav aria-label="Main"><a href="index.html#homes">Homes</a><a href="index.html#how">How it works</a><a href="join.html"${page === "join" ? ' aria-current="page"' : ""}>List your home</a></nav></div></header>`;
+$("foot").innerHTML = `<div class="wrap"><div><a class="brand" href="index.html">${esc(SITE.name)}</a><p>Homes from ${HOSTS.length} hosts in ${new Set(HOMES.map(h => h.place)).size} towns.</p></div>
+<div><a href="index.html#homes">Homes</a><a href="join.html">List your home</a>${SITE.whatsapp ? `<a href="${wa("Hello, I have a question.")}">WhatsApp</a>` : ""}${SITE.phone ? `<a href="tel:${esc(SITE.phone.replace(/\s/g, ""))}">${esc(SITE.phone)}</a>` : ""}${SITE.email ? `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>` : ""}</div></div>`;
+
+const missing = what => `<div class="wrap"><section class="pad"><h1>We could not find that ${what}</h1><p style="margin:14px 0 20px">It may have been taken off the site.</p><a class="btn" href="index.html#homes">See all homes</a></section></div>`;
+
+if (page === "index") {
+  // Six doors to start with, and a button for the rest.
+  const doors = list => $("hosts").innerHTML = list.map(o => `<li><a href="host.html?id=${o.id}"><span class="plate"><b>${esc(o.name)}</b>${esc(o.place)}</span>${doorArt(o.door, o.color)}</a></li>`).join("");
+  doors(HOSTS.slice(0, 6));
+  $("allhosts").hidden = HOSTS.length <= 6;
+  $("allhosts").textContent = `Show all ${HOSTS.length} hosts`;
+  $("allhosts").addEventListener("click", () => { doors(HOSTS); $("allhosts").hidden = true; });
+  $("place").innerHTML = `<option value="">Any town</option>` + [...new Set(HOMES.map(h => h.place))].sort().map(p => `<option>${esc(p)}</option>`).join("");
+  const fields = ["place", "from", "to", "guests"];
+  $("place").value = params.get("place") || "";
+  if ($("place").selectedIndex < 0) $("place").value = "";
+  $("from").value = goodDate(params.get("from")); $("to").value = goodDate(params.get("to"));
+  $("guests").value = params.get("guests") || "";
+  linkDates($("from"), $("to"));
+  const show = () => {
+    const [place, from, to, guests] = fields.map(f => $(f).value);
+    fields.forEach(f => $(f).value ? params.set(f, $(f).value) : params.delete(f));
+    history.replaceState(null, "", (params.size ? "?" + params : location.pathname) + location.hash);
+    const found = HOMES.filter(h => (!place || h.place === place) && (!guests || h.guests >= +guests) && (!from || !to || isFree(h, from, to)));
+    const by = { low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price, big: (a, b) => b.guests - a.guests }[$("sort").value];
+    if (by) found.sort(by);
+    $("count").textContent = `${many(found.length, "home")}${place ? " in " + place : ""}${from && to ? ` free ${human(from)} to ${human(to)}` : ""}`;
+    $("clear").hidden = !(place || from || to || guests);
+    $("list").innerHTML = found.map(card).join("") || `<div class="empty"><h3>No home fits that search</h3><p style="margin-top:8px">Try other dates, another town or fewer guests.</p></div>`;
+  };
+  $("search").addEventListener("submit", e => {
+    e.preventDefault();
+    // One date alone cannot be searched, so ask for the other.
+    if (!!$("from").value !== !!$("to").value) { const gap = $("from").value ? $("to") : $("from"); gap.focus(); try { gap.showPicker(); } catch {} return; }
+    show(); $("homes").scrollIntoView();
+  });
+  $("sort").addEventListener("change", show);
+  $("clear").addEventListener("click", () => { fields.forEach(f => $(f).value = ""); $("to").min = addDay(today); show(); });
+  if (!SITE.showPrices) $("sort").querySelectorAll('[value=low],[value=high]').forEach(o => o.remove());
+  show();
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+}
+
+if (page === "host") {
+  const o = HOSTS.find(x => x.id === params.get("id"));
+  if (!o) $("host").innerHTML = missing("host");
+  else {
+    const mine = HOMES.filter(h => h.host === o.id);
+    document.title = `${o.name} in ${o.place} | ${SITE.name}`;
+    $("host").innerHTML = `<div class="hosthead"><div class="wrap">${o.photo ? `<img src="photos/${esc(o.photo)}" alt="${esc(o.name)}">` : doorArt(o.door, o.color)}<div class="words"><h1>${esc(o.name)}, ${esc(o.place)}</h1><p>${esc(o.about)}</p></div></div></div>
+    <section class="pad"><div class="wrap"><div class="head"><h2>${many(mine.length, "home")} from ${esc(o.name)}</h2><a href="index.html#homes">See every host's homes</a></div><div class="homes">${mine.map(card).join("")}</div></div></section>`;
+  }
+}
+
+if (page === "stay") {
+  const h = HOMES.find(x => x.id === params.get("id"));
+  if (!h) $("stay").innerHTML = missing("home");
+  else {
+    const o = hostOf(h);
+    document.title = `${h.name}, ${h.place} | ${SITE.name}`;
+    $("stay").innerHTML = `<a class="back" href="index.html?${trip().slice(1)}#homes">All homes</a><div class="stay"><div>
+      <div class="pic" id="big">${picture(h)}</div>${h.photos.length > 1 ? `<div class="thumbs">${h.photos.map((p, i) => `<button type="button" data-i="${i}" aria-pressed="${!i}" aria-label="Photo ${i + 1}"><img src="photos/${esc(p)}" alt=""></button>`).join("")}</div>` : ""}
+      ${h.photos.length ? "" : '<p class="note">Drawing only. Photos of this home will go here.</p>'}
+      <h1 style="margin-top:22px">${esc(h.name)}</h1><p class="facts">${esc(h.type)} in ${esc(h.place)}. ${many(h.guests, "guest")}, ${many(h.beds, "bedroom")}, ${many(h.baths, "bathroom")}.</p><p>${esc(h.about)}</p>
+      <h2>What it has</h2><ul class="has">${h.has.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <h2>Free and booked nights</h2><div class="cals" id="cals"></div><p class="note">Crossed out nights are booked.</p><button class="plain" type="button" id="prev" hidden>Earlier months</button> <button class="plain" type="button" id="next">Later months</button>
+      <div class="hostline">${o.photo ? `<img src="photos/${esc(o.photo)}" alt="${esc(o.name)}">` : doorArt(o.door, o.color)}<div><h2>Hosted by ${esc(o.name)}</h2><p>${esc(o.about)}</p><a class="back" style="margin:0" href="host.html?id=${o.id}">See ${esc(o.name)}'s page</a></div></div></div>
+      <form class="book" id="book"><p class="price">${price(h)}</p><div class="two"><label>Check in<input type="date" id="from" required></label><label>Check out<input type="date" id="to" required></label></div>
+      <label>Guests<select id="guests">${Array.from({ length: h.guests }, (_, i) => `<option value="${i + 1}">${many(i + 1, "guest")}</option>`).join("")}</select></label>
+      <label>Your name<input id="name" autocomplete="name" required></label><div class="sum" id="sum" aria-live="polite"></div>
+      <button class="btn">Ask to book on WhatsApp</button><p class="note" style="margin:0">You pay nothing here. We confirm the dates with the host first.</p></form></div>`;
+    $("from").value = goodDate(params.get("from")); $("to").value = goodDate(params.get("to"));
+    $("guests").value = Math.min(h.guests, Math.max(1, parseInt(params.get("guests")) || Math.min(2, h.guests)));
+    linkDates($("from"), $("to"));
+    let shift = 0;
+    const calendar = () => {
+      const a = $("from").value, b = $("to").value, now = parse(today);
+      $("cals").innerHTML = [0, 1].map(k => {
+        const first = new Date(now.getFullYear(), now.getMonth() + shift + k, 1), y = first.getFullYear(), m = first.getMonth();
+        const days = new Date(y, m + 1, 0).getDate();
+        return `<div class="cal"><b>${first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</b>${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map(d => `<i>${d}</i>`).join("")}${"<span></span>".repeat((first.getDay() + 6) % 7)}${Array.from({ length: days }, (_, i) => {
+          const d = iso(new Date(y, m, i + 1)), full = !isFree(h, d, addDay(d));
+          const c = d < today ? "past" : full ? "full" : a && b && d >= a && d < b ? "mine" : "";
+          return `<span class="${c}"${c === "full" ? ' title="Booked"' : ""}>${i + 1}</span>`;
+        }).join("")}</div>`;
+      }).join("");
+      $("prev").hidden = !shift;
+    };
+    const ok = () => $("from").value >= today && $("to").value > $("from").value && isFree(h, $("from").value, $("to").value);
+    const total = () => { const n = nights($("from").value, $("to").value); return SITE.showPrices && h.price ? `${many(n, "night")}, ${money(n * h.price)}` : many(n, "night"); };
+    const sum = () => {
+      const a = $("from").value, b = $("to").value, bad = a && b && !ok();
+      $("sum").className = "sum" + (bad ? " bad" : "");
+      $("sum").textContent = !a || !b ? "Choose your dates to see the total." : bad ? "Some of those nights are not available. Please choose other dates." : total();
+      calendar();
+    };
+    ["from", "to"].forEach(f => $(f).addEventListener("change", sum));
+    $("next").addEventListener("click", () => { shift += 2; calendar(); });
+    $("prev").addEventListener("click", () => { shift = Math.max(0, shift - 2); calendar(); });
+    document.querySelector(".thumbs")?.addEventListener("click", e => {
+      const t = e.target.closest("button"); if (!t) return;
+      $("big").innerHTML = picture(h, +t.dataset.i);
+      document.querySelectorAll(".thumbs button").forEach(x => x.setAttribute("aria-pressed", x === t));
+    });
+    $("book").addEventListener("submit", e => {
+      e.preventDefault();
+      if (!ok()) return $("from").focus();
+      const text = `Hello, I would like to book ${h.name} in ${h.place} (host: ${o.name}).\nCheck in: ${human($("from").value)}\nCheck out: ${human($("to").value)}\nGuests: ${$("guests").value}\nTotal shown: ${total()}\nMy name is ${$("name").value.trim()}. Is it free?`;
+      window.open(wa(text, SITE.requestsGoTo === "host" ? o.whatsapp || SITE.whatsapp : SITE.whatsapp), "_blank", "noopener");
+    });
+    sum();
+  }
+}
+
+if (page === "join") $("join").addEventListener("submit", e => {
+  e.preventDefault();
+  const note = $("jnote").value.trim();
+  window.open(wa(`Hello, my name is ${$("jname").value.trim()} and I would like to list my BnB.\nTown or area: ${$("jplace").value.trim()}\nNumber of homes: ${$("jcount").value}\nType: ${$("jtype").value}${note ? "\n" + note : ""}`), "_blank", "noopener");
+});

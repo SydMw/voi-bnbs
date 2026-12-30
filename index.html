@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Places to stay from many hosts | Wageni Stays</title>
+<meta name="description" content="Find a BnB from many hosts in one place and ask to book on WhatsApp.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Gabarito:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=1"></head>
+<body data-page="index"><div id="top"></div><main><div class="hero"><div class="wrap">
+<h1>Many hosts, one place to book</h1>
+<p>Search every home by town and date, or knock on a host's door to see what they have.</p>
+<form class="search" id="search">
+<label>Where<select id="place" name="place"></select></label>
+<label>Check in<input type="date" id="from" name="from"></label>
+<label>Check out<input type="date" id="to" name="to"></label>
+<label>Guests<input type="number" id="guests" name="guests" min="1" max="30" placeholder="Any"></label>
+<button class="btn">Search homes</button></form>
+<button class="plain" type="button" id="allhosts" hidden></button>
+<ul class="street" id="hosts" aria-label="Our hosts"></ul></div></div>
+<section class="pad" id="homes"><div class="wrap"><div class="head"><div><h2 id="count" aria-live="polite">Homes</h2><button class="plain" id="clear" type="button" hidden>Clear search</button></div>
+<label>Sort by<select id="sort"><option value="">Our order</option><option value="low">Lowest price</option><option value="high">Highest price</option><option value="big">Most guests</option></select></label></div>
+<div class="homes" id="list"></div></div></section>
+<section class="pad steps" id="how"><div class="wrap"><h2>How booking works</h2><ol>
+<li><h3>Pick a home and dates</h3><p>The calendar on each home shows the nights that are already taken.</p></li>
+<li><h3>Send the request</h3><p>WhatsApp opens with your message written. Read it, then press send.</p></li>
+<li><h3>Get your answer</h3><p>We check with the host and reply with the total and how to pay. Nothing is booked until we confirm it.</p></li></ol></div></section>
+<section class="pad join"><div class="wrap"><div><h2>Do you have a BnB?</h2><p>Your homes can be listed here with your own host page.</p></div><a class="btn" href="join.html">List your home</a></div></section></main><footer id="foot"></footer>
+<script src="data.js?v=1"></script><script src="art.js?v=1"></script><script src="app.js?v=1"></script></body></html>
