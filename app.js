@@ -15,6 +15,15 @@ const isFree = (h, a, b) => !h.booked.some(([x, y]) => a < y && b > x);
 const price = h => SITE.showPrices && h.price ? `<b>${money(h.price)}</b> a night` : "<b>Ask for price</b>";
 const size = (h, all) => [many(h.guests, "guest"), h.beds && many(h.beds, "bedroom"), all && h.baths && many(h.baths, "bathroom")].filter(Boolean).join(", ");
 const wa = (text, number = SITE.whatsapp) => `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+// A phone goes straight to the WhatsApp app and the page stays put. A computer gets a new tab.
+function openWa(link, after) {
+  const a = document.createElement("a");
+  a.href = link; a.rel = "noopener";
+  if (!matchMedia("(pointer: coarse)").matches) a.target = "_blank";
+  document.body.append(a); a.click(); a.remove();
+  after.innerHTML = `Press send in WhatsApp to finish. If it did not open, <a href="${esc(link)}" target="_blank" rel="noopener">open WhatsApp here</a>.`;
+  after.hidden = false;
+}
 const trip = () => { const q = new URLSearchParams(); for (const k of ["from", "to", "guests"]) if (params.get(k)) q.set(k, params.get(k)); return q.size ? "&" + q : ""; };
 const photoAt = p => /^https:\/\//.test(p) ? esc(p) : "photos/" + encodeURIComponent(p);
 const picture = (h, i = 0) => h.photos.length ? `<img src="${photoAt(h.photos[i])}" alt="${esc(h.name)}" data-home="${h.id}">` : sceneArt(h.scene, hostOf(h).color, HOMES.indexOf(h));
@@ -142,7 +151,7 @@ if (page === "stay") {
       <form class="book" id="book"><p class="price" id="price">${price(h)}</p><div class="two"><label>Check in<input type="date" id="from" required></label><label>Check out<input type="date" id="to" required></label></div>
       <label>Guests<select id="guests">${guestList()}</select></label>
       <label>Your name<input id="name" autocomplete="name" required></label><div class="sum" id="sum" aria-live="polite"></div>
-      <button class="btn">Ask to book on WhatsApp</button><p class="note" style="margin:0">You pay nothing here. We confirm the dates with the host first.</p></form></div>`;
+      <button class="btn">Ask to book on WhatsApp</button><p class="sum" id="after" role="status" hidden></p><p class="note" style="margin:0">You pay nothing here. We confirm the dates with the host first.</p></form></div>`;
     $("from").value = goodDate(params.get("from")); $("to").value = goodDate(params.get("to"));
     $("guests").value = Math.min(h.guests, Math.max(1, parseInt(params.get("guests")) || Math.min(2, h.guests)));
     linkDates($("from"), $("to"));
@@ -163,6 +172,7 @@ if (page === "stay") {
     const ok = () => $("from").value >= today && $("to").value > $("from").value && isFree(h, $("from").value, $("to").value);
     const total = () => { const n = nights($("from").value, $("to").value); return SITE.showPrices && h.price ? `${many(n, "night")}, ${money(n * h.price)}` : many(n, "night"); };
     const sum = () => {
+      $("after").hidden = true;
       const a = $("from").value, b = $("to").value, bad = a && b && !ok();
       $("sum").className = "sum" + (bad ? " bad" : "");
       $("sum").textContent = !a || !b ? "Choose your dates to see the total." : bad ? "Some of those nights are not available. Please choose other dates." : total();
@@ -191,27 +201,15 @@ if (page === "stay") {
       }
       sum();
     };
-    let sending = false;
-    $("book").addEventListener("submit", async e => {
+    // Look at the sheet while the guest fills in the form, so the button never has to wait.
+    const early = () => { if (SITE.homesSheet && Date.now() - last > 10000) refresh(); };
+    ["from", "to", "guests"].forEach(f => $(f).addEventListener("change", early));
+    $("name").addEventListener("focus", early);
+    $("book").addEventListener("submit", e => {
       e.preventDefault();
-      if (sending) return;
-      if (!ok()) return $("from").focus();
-      // The tab has to open on the click itself, or phones block it. It waits while we check the nights once more.
-      const tab = SITE.homesSheet ? window.open("", "_blank") : null;
-      if (tab) try { tab.opener = null; tab.document.body.textContent = "Checking your dates..."; } catch {}
-      const shown = total();
-      sending = true;
-      try { if (SITE.homesSheet) await refresh(2500); } finally { sending = false; }
-      // Taken, taken off the site, or a new price: stay here and let the guest see it first.
-      if (!$("book") || !ok() || total() !== shown || +$("guests").value > h.guests) {
-        tab?.close();
-        if ($("book") && ok()) $("sum").textContent = `The price has changed. It is now ${total()}. Press the button again if that is fine.`;
-        $("sum")?.scrollIntoView({ block: "center" });
-        return;
-      }
+      if (!ok()) { $("sum").scrollIntoView({ block: "center" }); return $("from").focus({ preventScroll: true }); }
       const text = `Hello, I would like to book ${h.name} in ${h.place} (host: ${o.name}).\nCheck in: ${human($("from").value)}\nCheck out: ${human($("to").value)}\nGuests: ${$("guests").value}\nTotal shown: ${total()}\nMy name is ${$("name").value.trim()}. Is it free?`;
-      const link = wa(text, SITE.requestsGoTo === "host" ? o.whatsapp || SITE.whatsapp : SITE.whatsapp);
-      if (tab && !tab.closed) tab.location.replace(link); else location.href = link;
+      openWa(wa(text, SITE.requestsGoTo === "host" ? o.whatsapp || SITE.whatsapp : SITE.whatsapp), $("after"));
     });
     sum();
   }
@@ -220,7 +218,7 @@ if (page === "stay") {
 if (page === "join") $("join").addEventListener("submit", e => {
   e.preventDefault();
   const note = $("jnote").value.trim();
-  window.open(wa(`Hello, my name is ${$("jname").value.trim()} and I would like to list my BnB.\nTown or area: ${$("jplace").value.trim()}\nNumber of homes: ${$("jcount").value}\nType: ${$("jtype").value}${note ? "\n" + note : ""}`), "_blank", "noopener");
+  openWa(wa(`Hello, my name is ${$("jname").value.trim()} and I would like to list my BnB.\nTown or area: ${$("jplace").value.trim()}\nNumber of homes: ${$("jcount").value}\nType: ${$("jtype").value}${note ? "\n" + note : ""}`), $("after"));
 });
 
 // Looks at the sheet again while the page is open and in view, and when someone comes back to it.
