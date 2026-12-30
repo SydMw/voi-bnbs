@@ -16,6 +16,7 @@ const price = h => SITE.showPrices && h.price ? `<b>${money(h.price)}</b> a nigh
 const wa = (text, number = SITE.whatsapp) => `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 const trip = () => { const q = new URLSearchParams(); for (const k of ["from", "to", "guests"]) if (params.get(k)) q.set(k, params.get(k)); return q.size ? "&" + q : ""; };
 const picture = (h, i = 0) => h.photos.length ? `<img src="photos/${esc(h.photos[i])}" alt="${esc(h.name)}">` : sceneArt(h.scene, hostOf(h).color, HOMES.indexOf(h));
+const doorPic = o => o.doorPhoto ? `<img class="door" src="photos/${esc(o.doorPhoto)}" alt="" width="390" height="650">` : doorArt(o.door, o.color);
 const card = h => `<article class="home"><div class="pic">${picture(h)}</div><h3><a href="stay.html?id=${h.id}${trip()}">${esc(h.name)}</a></h3>
   <p>${esc(h.type)} in ${esc(h.place)}, hosted by ${esc(hostOf(h).name)}</p><p>${many(h.guests, "guest")}, ${many(h.beds, "bedroom")}</p><p class="price">${price(h)}</p></article>`;
 
@@ -30,7 +31,7 @@ function linkDates(from, to) {
 // Ignore broken or past dates in a link.
 const goodDate = s => /^\d{4}-\d\d-\d\d$/.test(s || "") && iso(parse(s)) === s && s >= today ? s : "";
 
-$("top").innerHTML = `${SITE.draft ? '<div class="draft">Draft for review. Hosts, homes, prices and dates are samples.</div>' : ""}
+$("top").innerHTML = `${SITE.draft ? '<div class="draft">Draft for review. Hosts, homes, photos, prices and dates are samples.</div>' : ""}
 <header class="top"><div class="wrap"><a class="brand" href="index.html">${esc(SITE.name)}</a><nav aria-label="Main"><a href="index.html#homes">Homes</a><a href="index.html#how">How it works</a><a href="join.html"${page === "join" ? ' aria-current="page"' : ""}>List your home</a></nav></div></header>`;
 $("foot").innerHTML = `<div class="wrap"><div><a class="brand" href="index.html">${esc(SITE.name)}</a><p>Homes from ${HOSTS.length} hosts in ${new Set(HOMES.map(h => h.place)).size} towns.</p></div>
 <div><a href="index.html#homes">Homes</a><a href="join.html">List your home</a>${SITE.whatsapp ? `<a href="${wa("Hello, I have a question.")}">WhatsApp</a>` : ""}${SITE.phone ? `<a href="tel:${esc(SITE.phone.replace(/\s/g, ""))}">${esc(SITE.phone)}</a>` : ""}${SITE.email ? `<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>` : ""}</div></div>`;
@@ -39,7 +40,7 @@ const missing = what => `<div class="wrap"><section class="pad"><h1>We could not
 
 if (page === "index") {
   // Six doors to start with, and a button for the rest.
-  const doors = list => $("hosts").innerHTML = list.map(o => `<li><a href="host.html?id=${o.id}"><span class="plate"><b>${esc(o.name)}</b>${esc(o.place)}</span>${doorArt(o.door, o.color)}</a></li>`).join("");
+  const doors = list => $("hosts").innerHTML = list.map(o => `<li><a href="host.html?id=${o.id}"><span class="plate"><b>${esc(o.name)}</b>${esc(o.place)}</span>${doorPic(o)}</a></li>`).join("");
   doors(HOSTS.slice(0, 6));
   $("allhosts").hidden = HOSTS.length <= 6;
   $("allhosts").textContent = `Show all ${HOSTS.length} hosts`;
@@ -81,7 +82,7 @@ if (page === "host") {
   else {
     const mine = HOMES.filter(h => h.host === o.id);
     document.title = `${o.name} in ${o.place} | ${SITE.name}`;
-    $("host").innerHTML = `<div class="hosthead"><div class="wrap">${o.photo ? `<img src="photos/${esc(o.photo)}" alt="${esc(o.name)}">` : doorArt(o.door, o.color)}<div class="words"><h1>${esc(o.name)}, ${esc(o.place)}</h1><p>${esc(o.about)}</p></div></div></div>
+    $("host").innerHTML = `<div class="hosthead"><div class="wrap">${o.photo ? `<img src="photos/${esc(o.photo)}" alt="${esc(o.name)}">` : doorPic(o)}<div class="words"><h1>${esc(o.name)}, ${esc(o.place)}</h1><p>${esc(o.about)}</p></div></div></div>
     <section class="pad"><div class="wrap"><div class="head"><h2>${many(mine.length, "home")} from ${esc(o.name)}</h2><a href="index.html#homes">See every host's homes</a></div><div class="homes">${mine.map(card).join("")}</div></div></section>`;
   }
 }
@@ -94,11 +95,11 @@ if (page === "stay") {
     document.title = `${h.name}, ${h.place} | ${SITE.name}`;
     $("stay").innerHTML = `<a class="back" href="index.html?${trip().slice(1)}#homes">All homes</a><div class="stay"><div>
       <div class="pic" id="big">${picture(h)}</div>${h.photos.length > 1 ? `<div class="thumbs">${h.photos.map((p, i) => `<button type="button" data-i="${i}" aria-pressed="${!i}" aria-label="Photo ${i + 1}"><img src="photos/${esc(p)}" alt=""></button>`).join("")}</div>` : ""}
-      ${h.photos.length ? "" : '<p class="note">Drawing only. Photos of this home will go here.</p>'}
+      ${SITE.draft ? '<p class="note">Sample photo. Real photos of this home will go here.</p>' : ""}
       <h1 style="margin-top:22px">${esc(h.name)}</h1><p class="facts">${esc(h.type)} in ${esc(h.place)}. ${many(h.guests, "guest")}, ${many(h.beds, "bedroom")}, ${many(h.baths, "bathroom")}.</p><p>${esc(h.about)}</p>
       <h2>What it has</h2><ul class="has">${h.has.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
       <h2>Free and booked nights</h2><div class="cals" id="cals"></div><p class="note">Crossed out nights are booked.</p><button class="plain" type="button" id="prev" hidden>Earlier months</button> <button class="plain" type="button" id="next">Later months</button>
-      <div class="hostline">${o.photo ? `<img src="photos/${esc(o.photo)}" alt="${esc(o.name)}">` : doorArt(o.door, o.color)}<div><h2>Hosted by ${esc(o.name)}</h2><p>${esc(o.about)}</p><a class="back" style="margin:0" href="host.html?id=${o.id}">See ${esc(o.name)}'s page</a></div></div></div>
+      <div class="hostline">${o.photo ? `<img src="photos/${esc(o.photo)}" alt="${esc(o.name)}">` : doorPic(o)}<div><h2>Hosted by ${esc(o.name)}</h2><p>${esc(o.about)}</p><a class="back" style="margin:0" href="host.html?id=${o.id}">See ${esc(o.name)}'s page</a></div></div></div>
       <form class="book" id="book"><p class="price">${price(h)}</p><div class="two"><label>Check in<input type="date" id="from" required></label><label>Check out<input type="date" id="to" required></label></div>
       <label>Guests<select id="guests">${Array.from({ length: h.guests }, (_, i) => `<option value="${i + 1}">${many(i + 1, "guest")}</option>`).join("")}</select></label>
       <label>Your name<input id="name" autocomplete="name" required></label><div class="sum" id="sum" aria-live="polite"></div>
